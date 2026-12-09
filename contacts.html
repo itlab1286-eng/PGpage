@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elysium PG - Contact Book</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="elysium.css" />
+  <script src="auth.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-24">
+
+  <!-- ADD / EDIT CONTACT MODAL -->
+  <div id="contactModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-address-book"></i>
+          </div>
+          <div>
+            <h2 id="modalTitle" class="text-base font-black text-slate-900">Add PG Contact</h2>
+            <p class="text-[11px] text-slate-500 font-semibold">Name, Number &amp; Category are mandatory</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeContactModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="contactForm" onsubmit="submitContactForm(event)" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="cRowIndex" value="" />
+
+        <div id="formErrorBox" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold"></div>
+        <div id="dupWarningBox" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-bold"></div>
+
+        <!-- Required Fields -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <p class="text-[10px] font-extrabold text-teal-700 uppercase tracking-wider">Required Details *</p>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Contact / Shop Name *</label>
+            <input type="text" id="cName" required placeholder="e.g. Raju Electrician, Sri Sai Water Tanker"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Primary Phone Number *</label>
+            <input type="tel" id="cPhone" data-mobile="true" required placeholder="10-digit mobile (paste or type)"
+                   oninput="onPhoneFieldInput()"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">Category *</label>
+            <input type="hidden" id="cCategory" value="" />
+            <div id="categoryPillsWrap" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Optional Details -->
+        <div class="space-y-3">
+          <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Optional Info</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Alternate Phone</label>
+              <input type="tel" id="cAltPhone" data-mobile="true" placeholder="Backup / shop number"
+                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">UPI ID (Optional)</label>
+              <input type="text" id="cUpiId" placeholder="e.g. shopname@ybl"
+                     class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Shop Address / Landmark</label>
+            <input type="text" id="cAddress" placeholder="e.g. Near Gachibowli Circle, Opp. DLF Gate 2"
+                   class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Google Maps Link</label>
+            <input type="url" id="cMapsLink" placeholder="Paste https://maps.app.goo.gl/... link"
+                   class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Notes / Visiting Charges / Timings</label>
+            <textarea id="cNotes" rows="2" placeholder="e.g. ₹300 visit charge, available 9 AM - 8 PM"
+                      class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:ring-2 focus:ring-teal-500 focus:outline-none"></textarea>
+          </div>
+
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200 cursor-pointer">
+            <input type="checkbox" id="cPinned" class="w-4 h-4 rounded text-amber-600 focus:ring-0" />
+            <div>
+              <span class="text-xs font-extrabold text-amber-900 block">Pin to Top (Important / Urgent)</span>
+              <span class="text-[10px] text-amber-700">Pinned contacts always appear first in the directory</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="pt-2 flex items-center gap-2">
+          <button type="button" onclick="closeContactModal()" class="px-4 py-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" id="saveContactBtn" class="flex-1 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-extrabold shadow-md transition">
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Save Contact
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+    <!-- HEADER -->
+    <header class="bg-slate-900 text-white rounded-3xl p-5 shadow-lg mb-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <a href="index.html" class="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition">
+          <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div>
+          <span class="text-[10px] font-extrabold text-teal-400 uppercase tracking-widest block">PG Directory &amp; Vendors</span>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
+            <i class="fa-solid fa-address-book text-teal-400"></i> Contact Book
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="loadContacts(true)" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition">
+          <i id="refreshIcon" class="fa-solid fa-rotate mr-1"></i> Refresh
+        </button>
+        <button type="button" id="addContactTopBtn" onclick="openAddModal()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow transition">
+          <i class="fa-solid fa-plus mr-1"></i> Add Contact
+        </button>
+      </div>
+    </header>
+
+    <!-- METRIC STRIP -->
+    <div class="grid grid-cols-3 gap-2.5 mb-4">
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <span class="text-[10px] font-extrabold text-slate-400 uppercase">Total</span>
+        <p id="metricTotal" class="text-xl font-black text-slate-900 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <span class="text-[10px] font-extrabold text-amber-500 uppercase">Pinned</span>
+        <p id="metricPinned" class="text-xl font-black text-amber-600 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+        <span class="text-[10px] font-extrabold text-teal-600 uppercase">Categories</span>
+        <p id="metricCats" class="text-xl font-black text-teal-600 mt-0.5">0</p>
+      </div>
+    </div>
+
+    <!-- SEARCH & CATEGORY FILTER BAR -->
+    <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm mb-4 space-y-3">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+        <input type="text" id="searchInput" oninput="renderContacts()"
+               placeholder="Search by name, phone, category, address, or notes..."
+               class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+      </div>
+      <div id="filterPillsBar" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+    </div>
+
+    <!-- CONTACTS LIST -->
+    <div id="contactsContainer" class="space-y-3">
+      <div class="bg-white rounded-2xl p-8 text-center text-xs font-bold text-slate-400 border border-slate-200">
+        <i class="fa-solid fa-circle-notch fa-spin text-teal-500 mr-1.5"></i> Loading PG contact book...
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const CONTACT_CATEGORIES = [
+      "Plumber", "Electrician", "AC / Appliance", "WiFi / CCTV",
+      "Water / Gas", "Groceries / Food", "Laundry / Cleaning",
+      "Owner / Staff", "Emergency", "Other"
+    ];
+
+    let allContacts = [];
+    let activeCategoryFilter = "ALL";
+    let editingContact = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if (typeof requireLogin === "function" && !requireLogin()) return;
+      if (getAuthRole() === "VIEWER") {
+        const btn = document.getElementById("addContactTopBtn");
+        if (btn) btn.classList.add("hidden");
+      }
+      buildCategoryPills("");
+      loadContacts(false);
+    });
+
+    function buildCategoryPills(selectedCat) {
+      const wrap = document.getElementById("categoryPillsWrap");
+      const hidden = document.getElementById("cCategory");
+      if (!wrap || !hidden) return;
+      hidden.value = selectedCat || "";
+      wrap.innerHTML = CONTACT_CATEGORIES.map(cat => {
+        const sel = selectedCat === cat;
+        return `<button type="button" onclick="selectFormCategory('${esc(cat)}')"
+          class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            sel ? "bg-teal-600 text-white border-teal-600 shadow-sm" : "bg-white text-slate-600 border-slate-200 hover:border-teal-400"
+          }">${esc(cat)}</button>`;
+      }).join("");
+    }
+
+    function selectFormCategory(cat) {
+      buildCategoryPills(cat);
+      hideFormError();
+    }
+
+    function showFormError(msg) {
+      const box = document.getElementById("formErrorBox");
+      if (!box) return;
+      box.innerText = msg;
+      box.classList.remove("hidden");
+    }
+
+    function hideFormError() {
+      const box = document.getElementById("formErrorBox");
+      if (box) box.classList.add("hidden");
+    }
+
+    function onPhoneFieldInput() {
+      const el = document.getElementById("cPhone");
+      const dupBox = document.getElementById("dupWarningBox");
+      if (!el || !dupBox) return;
+      const cleaned = cleanIndianMobile(el.value);
+      if (cleaned.length === 10) {
+        const match = allContacts.find(c =>
+          c.phone === cleaned && (!editingContact || c.rowIndex !== editingContact.rowIndex)
+        );
+        if (match) {
+          dupBox.innerText = `Note: This number is already saved under "${match.name}" (${match.category}).`;
+          dupBox.classList.remove("hidden");
+          return;
+        }
+      }
+      dupBox.classList.add("hidden");
+    }
+
+    function openAddModal() {
+      editingContact = null;
+      document.getElementById("modalTitle").innerText = "Add PG Contact";
+      document.getElementById("cRowIndex").value = "";
+      document.getElementById("cName").value = "";
+      document.getElementById("cPhone").value = "";
+      document.getElementById("cAltPhone").value = "";
+      document.getElementById("cAddress").value = "";
+      document.getElementById("cMapsLink").value = "";
+      document.getElementById("cUpiId").value = "";
+      document.getElementById("cNotes").value = "";
+      document.getElementById("cPinned").checked = false;
+      buildCategoryPills(""); // Force explicit category selection!
+      hideFormError();
+      document.getElementById("dupWarningBox").classList.add("hidden");
+      document.getElementById("contactModal").classList.remove("hidden");
+    }
+
+    function openEditModal(idx) {
+      const c = allContacts[idx];
+      if (!c) return;
+      editingContact = c;
+      document.getElementById("modalTitle").innerText = "Edit Contact";
+      document.getElementById("cRowIndex").value = c.rowIndex;
+      document.getElementById("cName").value = c.name || "";
+      document.getElementById("cPhone").value = c.phone || "";
+      document.getElementById("cAltPhone").value = c.altPhone || "";
+      document.getElementById("cAddress").value = c.address || "";
+      document.getElementById("cMapsLink").value = c.mapsLink || "";
+      document.getElementById("cUpiId").value = c.upiId || "";
+      document.getElementById("cNotes").value = c.notes || "";
+      document.getElementById("cPinned").checked = Boolean(c.pinned);
+      buildCategoryPills(c.category || "");
+      hideFormError();
+      document.getElementById("dupWarningBox").classList.add("hidden");
+      document.getElementById("contactModal").classList.remove("hidden");
+    }
+
+    function closeContactModal() {
+      document.getElementById("contactModal").classList.add("hidden");
+    }
+
+    async function loadContacts(force = false) {
+      const icon = document.getElementById("refreshIcon");
+      if (icon) icon.classList.add("fa-spin");
+      try {
+        await apiGetSWR("getContacts", { forceRefresh: force ? "true" : "" }, (json) => {
+          if (!json) return;
+          allContacts = json.contacts || [];
+          renderFilterBar();
+          renderContacts();
+        });
+      } catch (err) {
+        document.getElementById("contactsContainer").innerHTML =
+          `<div class="p-6 bg-rose-50 border border-rose-200 rounded-2xl text-center text-xs font-bold text-rose-600">${esc(err.message)}</div>`;
+      } finally {
+        if (icon) icon.classList.remove("fa-spin");
+      }
+    }
+
+    function renderFilterBar() {
+      const bar = document.getElementById("filterPillsBar");
+      if (!bar) return;
+      const pinnedCount = allContacts.filter(c => c.pinned).length;
+      const usedCats = [...new Set(allContacts.map(c => c.category).filter(Boolean))];
+      document.getElementById("metricTotal").innerText = allContacts.length;
+      document.getElementById("metricPinned").innerText = pinnedCount;
+      document.getElementById("metricCats").innerText = usedCats.length;
+
+      const pills = [
+        { k: "ALL", lbl: `All (${allContacts.length})` },
+        { k: "PINNED", lbl: `Pinned (${pinnedCount})` },
+        ...CONTACT_CATEGORIES.filter(cat => usedCats.includes(cat)).map(cat => ({
+          k: cat,
+          lbl: `${cat} (${allContacts.filter(c => c.category === cat).length})`
+        }))
+      ];
+
+      bar.innerHTML = pills.map(p => {
+        const sel = activeCategoryFilter === p.k;
+        return `<button type="button" onclick="setCatFilter('${esc(p.k)}')"
+          class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition ${
+            sel ? "bg-teal-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          }">${esc(p.lbl)}</button>`;
+      }).join("");
+    }
+
+    function setCatFilter(k) {
+      activeCategoryFilter = k;
+      renderFilterBar();
+      renderContacts();
+    }
+
+    function copyText(val, label) {
+      if (!val) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(() => alert(`${label} copied: ${val}`));
+      } else {
+        prompt(`Copy ${label}:`, val);
+      }
+    }
+
+    function shareContactWhatsApp(idx) {
+      const c = allContacts[idx];
+      if (!c) return;
+      const lines = [
+        `*${c.name}* (${c.category})`,
+        `Phone: ${c.phone}`,
+        c.altPhone ? `Alt Phone: ${c.altPhone}` : "",
+        c.address ? `Address: ${c.address}` : "",
+        c.mapsLink ? `Map: ${c.mapsLink}` : "",
+        c.notes ? `Notes: ${c.notes}` : ""
+      ].filter(Boolean).join("\n");
+      window.open(`https://wa.me/?text=${encodeURIComponent(lines)}`, "_blank");
+    }
+
+    function getMapsHref(c) {
+      if (c.mapsLink && /^https?:\/\//i.test(c.mapsLink)) return c.mapsLink;
+      if (c.address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`;
+      return "";
+    }
+
+    function renderContacts() {
+      const container = document.getElementById("contactsContainer");
+      if (!container) return;
+      const isViewer = getAuthRole() === "VIEWER";
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+
+      const filtered = allContacts.filter(c => {
+        if (activeCategoryFilter === "PINNED" && !c.pinned) return false;
+        if (activeCategoryFilter !== "ALL" && activeCategoryFilter !== "PINNED" && c.category !== activeCategoryFilter) return false;
+        if (q) {
+          const hay = [c.name, c.category, c.phone, c.altPhone, c.address, c.upiId, c.notes].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-10 text-center border border-slate-200 space-y-2">
+          <i class="fa-solid fa-address-book text-3xl text-slate-300"></i>
+          <p class="text-sm font-bold text-slate-600">${allContacts.length ? "No contacts match your search." : "No contacts saved yet."}</p>
+          <p class="text-xs text-slate-400">Tap <b>Add Contact</b> to save PG plumbers, electricians, water tanker, shops &amp; emergency numbers.</p>
+        </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => {
+        const origIdx = allContacts.indexOf(c);
+        const waNum = whatsappNumber(c.phone);
+        const mapsUrl = getMapsHref(c);
+        return `
+          <div class="bg-white rounded-2xl border ${c.pinned ? "border-amber-300" : "border-slate-200"} shadow-sm overflow-hidden">
+            <div class="p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${c.pinned ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-700"><i class="fa-solid fa-thumbtack mr-0.5"></i>Pinned</span>` : ""}
+                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-teal-50 text-teal-700 border border-teal-200">${esc(c.category)}</span>
+                  </div>
+                  <h3 class="text-base font-black text-slate-900 mt-1">${esc(c.name)}</h3>
+                  <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                    <span class="font-mono text-xs font-extrabold text-indigo-700">${esc(c.phone)}</span>
+                    ${c.altPhone ? `<span class="font-mono text-[11px] font-semibold text-slate-500">• Alt: ${esc(c.altPhone)}</span>` : ""}
+                  </div>
+                </div>
+                ${!isViewer ? `
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="openEditModal(${origIdx})" class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 flex items-center justify-center" title="Edit">
+                      <i class="fa-solid fa-pen text-xs"></i>
+                    </button>
+                    <button type="button" onclick="deleteContact(${origIdx})" class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center" title="Delete">
+                      <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                  </div>` : ""}
+              </div>
+
+              ${c.address ? `<p class="text-xs text-slate-600 font-medium"><i class="fa-solid fa-location-dot text-rose-500 mr-1.5"></i>${esc(c.address)}</p>` : ""}
+              ${c.upiId ? `<p class="text-[11px] font-mono font-bold text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1 inline-flex items-center gap-2 cursor-pointer" onclick="copyText('${esc(c.upiId)}', 'UPI ID')"><i class="fa-solid fa-qrcode"></i> ${esc(c.upiId)} <i class="fa-regular fa-copy text-[10px] opacity-70"></i></p>` : ""}
+              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2">${esc(c.notes)}</p>` : ""}
+
+              <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+                <a href="tel:${esc(c.phone)}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold no-underline flex items-center gap-1.5">
+                  <i class="fa-solid fa-phone text-[11px]"></i> Call
+                </a>
+                ${waNum ? `
+                  <a href="https://wa.me/${waNum}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-underline flex items-center gap-1.5">
+                    <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
+                  </a>` : ""}
+                ${mapsUrl ? `
+                  <a href="${esc(mapsUrl)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold no-underline flex items-center gap-1.5">
+                    <i class="fa-solid fa-map-location-dot text-[11px]"></i> Maps
+                  </a>` : ""}
+                <button type="button" onclick="copyText('${esc(c.phone)}', 'Phone number')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1">
+                  <i class="fa-regular fa-copy text-[11px]"></i> Copy
+                </button>
+                <button type="button" onclick="shareContactWhatsApp(${origIdx})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-share-nodes text-[11px]"></i> Share
+                </button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function submitContactForm(e) {
+      e.preventDefault();
+      hideFormError();
+
+      const name = (document.getElementById("cName").value || "").trim();
+      const rawPhone = (document.getElementById("cPhone").value || "").trim();
+      const cleanPhone = cleanIndianMobile(rawPhone) || rawPhone.replace(/\D/g, "");
+      const category = (document.getElementById("cCategory").value || "").trim();
+
+      // STRICT REQUIRED VALIDATION
+      if (!name) { showFormError("Contact name is required."); return; }
+      if (!cleanPhone || cleanPhone.length < 10) { showFormError("Please enter a valid 10-digit phone number."); return; }
+      if (!category) { showFormError("Please select a category before saving."); return; }
+
+      const rawAlt = (document.getElementById("cAltPhone").value || "").trim();
+      const cleanAlt = rawAlt ? (cleanIndianMobile(rawAlt) || rawAlt.replace(/\D/g, "")) : "";
+      const rowIndex = document.getElementById("cRowIndex").value;
+
+      const payload = {
+        action: "saveContact",
+        name: name,
+        phone: cleanPhone,
+        category: category,
+        altPhone: cleanAlt,
+        address: (document.getElementById("cAddress").value || "").trim(),
+        mapsLink: (document.getElementById("cMapsLink").value || "").trim(),
+        upiId: (document.getElementById("cUpiId").value || "").trim(),
+        pinned: document.getElementById("cPinned").checked,
+        notes: (document.getElementById("cNotes").value || "").trim()
+      };
+      if (rowIndex) {
+        payload.rowIndex = Number(rowIndex);
+        if (editingContact) {
+          payload.expected = { name: editingContact.name, phone: editingContact.phone };
+        }
+      }
+
+      try {
+        await apiPost(payload);
+        closeContactModal();
+        loadContacts(true);
+      } catch (err) {
+        if (err && err.cancelled) return;
+        showFormError((err && err.message) || "Could not save contact.");
+      }
+    }
+
+    async function deleteContact(idx) {
+      const c = allContacts[idx];
+      if (!c) return;
+      try {
+        await apiPost({
+          action: "deleteContact",
+          rowIndex: c.rowIndex,
+          expected: { name: c.name, phone: c.phone },
+          name: c.name,
+          phone: c.phone
+        });
+        loadContacts(true);
+      } catch (err) {
+        if (err && !err.cancelled) alert("Delete failed: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
