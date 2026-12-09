@@ -53,8 +53,10 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">Category *</label>
-            <input type="hidden" id="cCategory" value="" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Category *</label>
+            <input type="text" id="cCategory" required placeholder="Write a category or tap a quick tag below..."
+                   oninput="onCategoryFieldInput()"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-teal-500 focus:outline-none bg-white mb-2" />
             <div id="categoryPillsWrap" class="flex flex-wrap gap-1.5"></div>
           </div>
         </div>
@@ -199,13 +201,25 @@
       loadContacts(false);
     });
 
-    function buildCategoryPills(selectedCat) {
+    function getAllAvailableCategories() {
+      const seen = new Set(CONTACT_CATEGORIES.map(c => c.toLowerCase()));
+      const custom = [];
+      allContacts.forEach(c => {
+        const cat = String(c.category || "").trim();
+        if (cat && !seen.has(cat.toLowerCase())) {
+          seen.add(cat.toLowerCase());
+          custom.push(cat);
+        }
+      });
+      return [...CONTACT_CATEGORIES, ...custom];
+    }
+
+    function renderCategoryPills(currentVal) {
       const wrap = document.getElementById("categoryPillsWrap");
-      const hidden = document.getElementById("cCategory");
-      if (!wrap || !hidden) return;
-      hidden.value = selectedCat || "";
-      wrap.innerHTML = CONTACT_CATEGORIES.map(cat => {
-        const sel = selectedCat === cat;
+      if (!wrap) return;
+      const norm = String(currentVal || "").trim().toLowerCase();
+      wrap.innerHTML = getAllAvailableCategories().map(cat => {
+        const sel = norm && norm === cat.toLowerCase();
         return `<button type="button" onclick="selectFormCategory('${esc(cat)}')"
           class="px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
             sel ? "bg-teal-600 text-white border-teal-600 shadow-sm" : "bg-white text-slate-600 border-slate-200 hover:border-teal-400"
@@ -213,8 +227,25 @@
       }).join("");
     }
 
+    function buildCategoryPills(selectedCat) {
+      const inp = document.getElementById("cCategory");
+      if (inp) inp.value = selectedCat || "";
+      renderCategoryPills(selectedCat || "");
+    }
+
+    function onCategoryFieldInput() {
+      const inp = document.getElementById("cCategory");
+      renderCategoryPills(inp ? inp.value : "");
+      hideFormError();
+    }
+
     function selectFormCategory(cat) {
-      buildCategoryPills(cat);
+      const inp = document.getElementById("cCategory");
+      if (inp) {
+        inp.value = cat;
+        inp.focus();
+      }
+      renderCategoryPills(cat);
       hideFormError();
     }
 
@@ -317,12 +348,15 @@
       document.getElementById("metricPinned").innerText = pinnedCount;
       document.getElementById("metricCats").innerText = usedCats.length;
 
+      const orderedCats = getAllAvailableCategories().filter(cat =>
+        usedCats.some(u => u.toLowerCase() === cat.toLowerCase())
+      );
       const pills = [
         { k: "ALL", lbl: `All (${allContacts.length})` },
         { k: "PINNED", lbl: `Pinned (${pinnedCount})` },
-        ...CONTACT_CATEGORIES.filter(cat => usedCats.includes(cat)).map(cat => ({
+        ...orderedCats.map(cat => ({
           k: cat,
-          lbl: `${cat} (${allContacts.filter(c => c.category === cat).length})`
+          lbl: `${cat} (${allContacts.filter(c => String(c.category || "").toLowerCase() === cat.toLowerCase()).length})`
         }))
       ];
 
@@ -378,7 +412,7 @@
 
       const filtered = allContacts.filter(c => {
         if (activeCategoryFilter === "PINNED" && !c.pinned) return false;
-        if (activeCategoryFilter !== "ALL" && activeCategoryFilter !== "PINNED" && c.category !== activeCategoryFilter) return false;
+        if (activeCategoryFilter !== "ALL" && activeCategoryFilter !== "PINNED" && String(c.category || "").toLowerCase() !== activeCategoryFilter.toLowerCase()) return false;
         if (q) {
           const hay = [c.name, c.category, c.phone, c.altPhone, c.address, c.upiId, c.notes].join(" ").toLowerCase();
           if (!hay.includes(q)) return false;
@@ -465,7 +499,7 @@
       // STRICT REQUIRED VALIDATION
       if (!name) { showFormError("Contact name is required."); return; }
       if (!cleanPhone || cleanPhone.length < 10) { showFormError("Please enter a valid 10-digit phone number."); return; }
-      if (!category) { showFormError("Please select a category before saving."); return; }
+      if (!category) { showFormError("Please write or select a category before saving."); return; }
 
       const rawAlt = (document.getElementById("cAltPhone").value || "").trim();
       const cleanAlt = rawAlt ? (cleanIndianMobile(rawAlt) || rawAlt.replace(/\D/g, "")) : "";
