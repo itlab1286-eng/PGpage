@@ -763,6 +763,24 @@ function describeSavePayload_(payload) {
       push("Username", "@" + payload.username);
       break;
 
+    case "saveContact":
+      title = payload.rowIndex ? "Update PG Contact" : "Save New PG Contact";
+      push("Name", payload.name);
+      push("Category", payload.category);
+      push("Phone", payload.phone);
+      push("Alt Phone", payload.altPhone);
+      push("Address", payload.address);
+      push("UPI ID", payload.upiId);
+      break;
+
+    case "deleteContact":
+      isDestructive = true;
+      title = "Delete PG Contact";
+      push("Name", payload.name || (payload.expected && payload.expected.name));
+      push("Phone", payload.phone || (payload.expected && payload.expected.phone));
+      break;
+
+    
     default:
       title = "Confirm Save (" + act + ")";
       break;
