@@ -1,6 +1,12 @@
 // auth.js - Shared configuration, authentication & API helpers for Elysium PG
 // ---------------------------------------------------------------------------
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwNR9EP5FfVODvpxdDUh4s4ciInW1JREY681R0gbb8HlTNBTfRLppwoDZKH5N9Spqc6/exec";
+const DIRECT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwNR9EP5FfVODvpxdDUh4s4ciInW1JREY681R0gbb8HlTNBTfRLppwoDZKH5N9Spqc6/exec";
+// Paste your deployed Cloudflare Worker URL below (e.g. "https://elysium-api.yourname.workers.dev"):
+const CLOUDFLARE_WORKER_URL = "https://elysium-api.pgspace7032.workers.dev";
+
+const APPS_SCRIPT_URL = CLOUDFLARE_WORKER_URL.includes("YOUR-SUBDOMAIN")
+  ? DIRECT_APPS_SCRIPT_URL
+  : CLOUDFLARE_WORKER_URL;
 const APPS_SCRIPT_AUTH_URL = APPS_SCRIPT_URL;
 
 const PG_CONFIG = {
@@ -166,9 +172,8 @@ function getActiveSession() {
 
 function saveSession(session) {
   if (!session) return;
-  // The session lives in sessionStorage only (cleared when the tab / app closes).
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  localStorage.removeItem(TOKEN_KEY); // remove any copy left by older versions
+  localStorage.removeItem(TOKEN_KEY);
 }
 
 function getAuthToken() {
@@ -243,12 +248,10 @@ async function logoutApp(skipConfirm = false) {
     if (!confirmed) return;
   }
 
-  // Clear browser session & cached SWR views
   sessionStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(TOKEN_KEY);
   if (typeof invalidateAllSWR === "function") invalidateAllSWR();
 
-  // Note: Do NOT clear AndroidBiometric here so fingerprint unlock stays ready next time the app opens.
   if (window.AndroidBiometric && typeof window.AndroidBiometric.closeApp === "function") {
     window.AndroidBiometric.closeApp("You are successfully logged out.");
     return;
@@ -343,7 +346,7 @@ function unlockApp() {
 }
 
 // ---------------------------------------------------------------------------
-// Robust API Helpers
+// Robust API Helpers (Timeout-Hardened for Mobile WebView & Single-Hop Proxy)
 // ---------------------------------------------------------------------------
 function makeRequestId() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -367,15 +370,23 @@ async function apiGet(action, params = {}, retries = 2) {
   });
 
   let rawText = "";
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
   try {
-    const res = await fetch(`${APPS_SCRIPT_URL}?${qs.toString()}`);
+    const res = await fetch(
+      `${APPS_SCRIPT_URL}?${qs.toString()}`,
+      controller ? { signal: controller.signal } : {}
+    );
     rawText = await res.text();
   } catch (netErr) {
     if (retries > 0) {
-      await sleep(800);
+      await sleep(500);
       return apiGet(action, params, retries - 1);
     }
-    throw new Error("Network error. Check your connection and try again.");
+    throw new Error("Connection timed out. Please tap Refresh.");
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   let json;
@@ -383,7 +394,7 @@ async function apiGet(action, params = {}, retries = 2) {
     json = JSON.parse(rawText);
   } catch (e) {
     if (retries > 0) {
-      await sleep(800);
+      await sleep(500);
       return apiGet(action, params, retries - 1);
     }
     throw new Error("Server is warming up. Please tap refresh.");
@@ -744,6 +755,20 @@ function describeSavePayload_(payload) {
       push("New Status", payload.active ? "Active (visible in all dropdowns)" : "Archived (hidden from new forms; past history preserved)");
       break;
 
+    case "saveContact":
+      title = payload.rowIndex ? "Update Contact" : "Save PG Contact";
+      push("Name", payload.name);
+      push("Category", payload.category);
+      push("Phone", payload.phone);
+      break;
+
+    case "deleteContact":
+      title = "Delete PG Contact";
+      isDestructive = true;
+      push("Name", payload.name || (payload.expected && payload.expected.name));
+      push("Phone", payload.phone || (payload.expected && payload.expected.phone));
+      break;
+
     case "saveUser":
       title = "Save Partner / Staff Account";
       push("Username", "@" + payload.username);
@@ -763,24 +788,6 @@ function describeSavePayload_(payload) {
       push("Username", "@" + payload.username);
       break;
 
-    case "saveContact":
-      title = payload.rowIndex ? "Update PG Contact" : "Save New PG Contact";
-      push("Name", payload.name);
-      push("Category", payload.category);
-      push("Phone", payload.phone);
-      push("Alt Phone", payload.altPhone);
-      push("Address", payload.address);
-      push("UPI ID", payload.upiId);
-      break;
-
-    case "deleteContact":
-      isDestructive = true;
-      title = "Delete PG Contact";
-      push("Name", payload.name || (payload.expected && payload.expected.name));
-      push("Phone", payload.phone || (payload.expected && payload.expected.phone));
-      break;
-
-    
     default:
       title = "Confirm Save (" + act + ")";
       break;
@@ -977,11 +984,14 @@ async function apiPost(payload, opts = {}) {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     let rawText = "";
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 25000) : null;
     try {
       const res = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        ...(controller ? { signal: controller.signal } : {})
       });
       rawText = await res.text();
     } catch (netErr) {
@@ -990,6 +1000,8 @@ async function apiPost(payload, opts = {}) {
       uncertainWrites.set(fingerprint, requestId);
       await sleep(1500);
       continue;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
     let json;
@@ -1467,7 +1479,6 @@ function injectQuickNavDock() {
       dock.appendChild(a);
     });
 
-    // All-Modules & Quick Jump Launcher Button
     const menuBtn = document.createElement("button");
     menuBtn.type = "button";
     menuBtn.className = "dock-action-btn";
@@ -1475,7 +1486,6 @@ function injectQuickNavDock() {
     menuBtn.innerHTML = `<i class="fa-solid fa-grip text-indigo-400"></i><span>Menu</span>`;
     dock.appendChild(menuBtn);
 
-    // Theme Switcher Button
     const themeBtn = document.createElement("button");
     themeBtn.type = "button";
     themeBtn.className = "dock-action-btn";
@@ -1486,7 +1496,7 @@ function injectQuickNavDock() {
     document.body.appendChild(dock);
   }
 
-  // Universal Slide-Up App Drawer (Quick Room Jump + All 10 Modules)
+  // Universal Slide-Up App Drawer (Quick Room Jump + All Modules)
   const role = getAuthRole();
   const drawer = document.createElement("div");
   drawer.id = "elysiumAppDrawer";
@@ -1517,8 +1527,8 @@ function injectQuickNavDock() {
         </label>
         <div class="flex items-center gap-2">
           <input type="text" id="globalQuickRoomInput" oninput="onGlobalDrawerSearch()" onfocus="onGlobalDrawerSearch()"
-                 autocomplete="off" placeholder="Room, Name, or Phone..."
-                 class="flex-1 min-w-0 text-xs font-bold px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+            autocomplete="off" placeholder="Room, Name, or Phone..."
+            class="flex-1 min-w-0 text-xs font-bold px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white" />
           <button type="button" onclick="quickJumpToRoom('rent.html')" class="py-2 px-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold rounded-xl">
             Rent
           </button>
@@ -1574,12 +1584,16 @@ function injectQuickNavDock() {
           <span class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center"><i class="fa-solid fa-clipboard-list"></i></span>
           <span>Complaints</span>
         </a>
-        <a href="rollover.html" class="${role === 'VIEWER' ? 'col-span-2' : ''} p-3 rounded-2xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 flex items-center gap-2.5 text-white no-underline">
+        <a href="contacts.html" class="p-3 rounded-2xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 flex items-center gap-2.5 text-white no-underline">
+          <span class="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center"><i class="fa-solid fa-address-book"></i></span>
+          <span>Contact Book</span>
+        </a>
+        <a href="rollover.html" class="p-3 rounded-2xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 flex items-center gap-2.5 text-white no-underline">
           <span class="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center"><i class="fa-solid fa-calendar-plus"></i></span>
           <span>Month Rollover</span>
         </a>
         ${role !== "VIEWER" ? `
-        <a href="aadhar.html" class="p-3 rounded-2xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 flex items-center gap-2.5 text-white no-underline">
+        <a href="aadhar.html" class="col-span-2 p-3 rounded-2xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 flex items-center justify-center gap-2.5 text-white no-underline">
           <span class="w-8 h-8 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center"><i class="fa-solid fa-id-card"></i></span>
           <span>ID Uploader</span>
         </a>` : ""}
@@ -1600,6 +1614,7 @@ function injectQuickNavDock() {
 // =============================================================
 (function initElysiumHandlersEngine() {
   const CACHE_KEY = "elysium_handlers_v28";
+  const HANDLERS_TS_KEY = "elysium_handlers_ts_v28";
   const DEFAULT_LIST = [
     { id: "h_sreekaran", name: "Sreekaran", aliases: ["karan"], active: true, system: false, profitSplit: true },
     { id: "h_manohar", name: "Manohar", aliases: [], active: true, system: false, profitSplit: true },
@@ -1622,7 +1637,10 @@ function injectQuickNavDock() {
 
   function writeCachedHandlers(list) {
     if (!Array.isArray(list) || !list.length) return;
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch (e) {}
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+      sessionStorage.setItem(HANDLERS_TS_KEY, String(Date.now()));
+    } catch (e) {}
   }
 
   window.getElysiumHandlers = function (opts) {
@@ -1763,7 +1781,11 @@ function injectQuickNavDock() {
   window.addEventListener("DOMContentLoaded", () => {
     window.hydrateHandlerSelects();
     if (!/login\.html/i.test(window.location.pathname) && isAuthenticated()) {
-      window.refreshElysiumHandlers(false);
+      const lastSync = Number(sessionStorage.getItem(HANDLERS_TS_KEY) || 0);
+      if (Date.now() - lastSync > 1800000) {
+        sessionStorage.setItem(HANDLERS_TS_KEY, String(Date.now()));
+        window.refreshElysiumHandlers(false);
+      }
     }
   });
 })();

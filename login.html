@@ -4,15 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Elysium OS - Biometric Vault</title>
+  <link rel="icon" href="data:," />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <script src="auth.js?v=32"></script>
+  <script src="auth.js?v=33"></script>
 
   <!-- Inter, Outfit & JetBrains Mono Fonts (Optimized Mobile & Desktop Readability) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="elysium.css" />
+  <link rel="stylesheet" href="elysium.css?v=27" />
 
   <style>
     @keyframes pulseRing {
@@ -28,7 +29,6 @@
       border: 2px solid rgba(16, 185, 129, 0.55);
       animation: pulseRing 2.2s infinite cubic-bezier(0.16, 1, 0.3, 1);
     }
-  
   </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden" style="padding-bottom: 1.5rem !important;">
@@ -71,7 +71,7 @@
         <p id="bioUsername" class="text-xs font-mono text-slate-400 mb-5">@sreekaran</p>
 
         <button type="button" onclick="triggerNativeBiometric()"
-                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2">
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2">
           <i class="fa-solid fa-fingerprint text-base"></i>
           <span id="bioUnlockBtnText">Tap to Unlock with Fingerprint</span>
         </button>
@@ -95,8 +95,8 @@
               <i class="fa-solid fa-at"></i>
             </span>
             <input type="text" id="loginUsername" required autocomplete="username" autofocus
-                   class="w-full pl-9 pr-3 py-3 text-sm font-semibold text-white"
-                   placeholder="username" />
+              class="w-full pl-9 pr-3 py-3 text-sm font-semibold text-white"
+              placeholder="username" />
           </div>
         </div>
 
@@ -107,8 +107,8 @@
               <i class="fa-solid fa-lock"></i>
             </span>
             <input type="password" id="loginPassword" required autocomplete="current-password"
-                   class="w-full pl-9 pr-3 py-3 text-sm font-semibold text-white"
-                   placeholder="••••••••" />
+              class="w-full pl-9 pr-3 py-3 text-sm font-semibold text-white"
+              placeholder="••••••••" />
           </div>
         </div>
 
@@ -116,7 +116,7 @@
         <div id="biometricCheckboxContainer" class="hidden pt-1">
           <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer select-none">
             <input type="checkbox" id="enableBiometricCheckbox"
-                   class="w-4 h-4 mt-0.5 rounded text-emerald-500 focus:ring-0" />
+              class="w-4 h-4 mt-0.5 rounded text-emerald-500 focus:ring-0" />
             <div class="text-xs text-slate-200 font-semibold leading-tight">
               <span>Link Fingerprint Unlock to this phone</span>
               <p id="bioOverrideNotice" class="text-[10px] text-amber-300 mt-0.5 hidden">
@@ -132,13 +132,13 @@
         </div>
 
         <button type="submit" id="loginSubmitBtn"
-                class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 hover:opacity-95 text-white font-extrabold text-sm shadow-xl shadow-indigo-600/30 flex items-center justify-center gap-2 mt-2">
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-emerald-600 hover:opacity-95 text-white font-extrabold text-sm shadow-xl shadow-indigo-600/30 flex items-center justify-center gap-2 mt-2">
           <span>Unlock Portal</span>
           <i class="fa-solid fa-arrow-right text-xs"></i>
         </button>
 
         <button type="button" id="backToBioBtn" onclick="toggleFormVisibility(false)"
-                class="hidden w-full text-center text-xs font-bold text-emerald-400 hover:text-emerald-300 mt-2 py-1">
+          class="hidden w-full text-center text-xs font-bold text-emerald-400 hover:text-emerald-300 mt-2 py-1">
           <i class="fa-solid fa-fingerprint mr-1"></i> Back to Fingerprint Unlock
         </button>
       </form>
@@ -166,8 +166,6 @@
       initBiometricUI();
     });
 
-    // Only plain page names such as "rent.html" are allowed as a post-login destination.
-    // (Anything else - other sites, javascript: links - is ignored.)
     function safeRedirectTarget() {
       const wanted = new URLSearchParams(window.location.search).get("redirect") || "";
       return /^[A-Za-z0-9_-]+\.html$/.test(wanted) && wanted !== "login.html" ? wanted : "index.html";
@@ -179,14 +177,12 @@
 
     function initBiometricUI() {
       if (!isAndroidApp()) {
-        return; // Regular browser: stay pure web, keep all fingerprint UI hidden
+        return;
       }
 
-      // Show the opt-in checkbox inside the Android app
       const checkContainer = document.getElementById("biometricCheckboxContainer");
       if (checkContainer) checkContainer.classList.remove("hidden");
 
-      // Is a user already registered for fingerprint unlock on this phone?
       if (typeof window.AndroidBiometric.getSavedUser === "function") {
         const raw = window.AndroidBiometric.getSavedUser();
         if (raw) {
@@ -204,7 +200,6 @@
               }
 
               toggleFormVisibility(false);
-              // Wait for the user to explicitly tap the Login button (or choose password login) before verifying biometrics
               return;
             }
           } catch (e) {
@@ -239,37 +234,58 @@
       }
     }
 
-    // The phone calls this after a successful fingerprint with the secret it stored at enrolment
+    // Timeout-hardened + auto-retrying biometric unlock so WebView never freezes on "Verifying..."
     window.onBiometricUnlock = async function (jsonText) {
       const label = document.getElementById("bioUnlockBtnText");
       try {
         const creds = JSON.parse(jsonText);
-        if (label) label.innerText = "Verifying...";
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "deviceLogin", username: creds.username, deviceId: creds.deviceId, deviceSecret: creds.deviceSecret })
-        });
-        const data = JSON.parse(await res.text());
-        if (data.status === "success" && data.session) {
+        let data = null;
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          if (label) label.innerText = attempt === 0 ? "Verifying..." : "Retrying connection...";
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+          try {
+            const res = await fetch(APPS_SCRIPT_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "deviceLogin",
+                username: creds.username,
+                deviceId: creds.deviceId,
+                deviceSecret: creds.deviceSecret
+              }),
+              ...(controller ? { signal: controller.signal } : {})
+            });
+            data = JSON.parse(await res.text());
+            break;
+          } catch (fetchErr) {
+            if (attempt === 1) {
+              throw new Error("Connection timed out while verifying fingerprint. Please tap again.");
+            }
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
+        }
+
+        if (data && data.status === "success" && data.session) {
           saveSession(data.session);
           if (data.handlers && typeof setElysiumHandlersCache === "function") setElysiumHandlersCache(data.handlers);
           window.location.replace("index.html");
           return;
         }
-        if (data.code === "device_invalid" && window.AndroidBiometric && window.AndroidBiometric.clearDevice) {
-          window.AndroidBiometric.clearDevice();   // expired or revoked: forget it on the phone too
+        if (data && data.code === "device_invalid" && window.AndroidBiometric && window.AndroidBiometric.clearDevice) {
+          window.AndroidBiometric.clearDevice();
           currentSavedBioUser = null;
         }
-        alert(data.message || "Fingerprint login failed. Please sign in with your password.");
+        alert((data && data.message) || "Fingerprint login failed. Please sign in with your password.");
       } catch (e) {
         alert("Fingerprint login error: " + e.message);
       }
-      if (label && currentSavedBioUser) label.innerText = `Unlock as ${currentSavedBioUser.displayName || currentSavedBioUser.username}`;
+      if (label && currentSavedBioUser) label.innerText = `Login as ${currentSavedBioUser.displayName || currentSavedBioUser.username}`;
       toggleFormVisibility(true);
     };
 
-    // Called when the fingerprint sheet is cancelled or fails
     window.onBiometricUnlockError = function (message) {
       if (message) {
         const err = document.getElementById("loginError");
@@ -295,15 +311,17 @@
       if (backBtn) backBtn.classList.add("hidden");
     }
 
-    // Registers this phone for fingerprint unlock (only when the user ticked the box).
-    // Returns a short message for the user, or "" when everything worked.
     async function enrollFingerprint(session) {
       if (!isAndroidApp() || typeof window.AndroidBiometric.enrollWithFingerprint !== "function") return "";
 
       if (currentSavedBioUser && currentSavedBioUser.username.toLowerCase() !== session.username.toLowerCase()) {
         const proceed = confirm(
-          `Fingerprint unlock is currently registered to @${currentSavedBioUser.username}.\n\n` +
-          `Registering @${session.username} will remove @${currentSavedBioUser.username}'s fingerprint access from this phone.\n\n` +
+          `Fingerprint unlock is currently registered to @${currentSavedBioUser.username}.
+
+` +
+          `Registering @${session.username} will remove @${currentSavedBioUser.username}'s fingerprint access from this phone.
+
+` +
           `Do you want to proceed?`
         );
         if (!proceed) return "";
@@ -329,7 +347,6 @@
       });
 
       if (!outcome.ok) {
-        // the phone could not store it, so cancel the server-side link as well
         try { await apiPost({ action: "revokeDevice", deviceId: creds.deviceId }); } catch (e) {}
         return "Fingerprint unlock was not enabled" + (outcome.message ? ": " + outcome.message : ".");
       }
@@ -352,14 +369,18 @@
 
       const resetButton = () => {
         btn.disabled = false;
-        btn.innerHTML = `<span>Sign In</span> <i class="fa-solid fa-arrow-right text-xs"></i>`;
+        btn.innerHTML = `<span>Unlock Portal</span> <i class="fa-solid fa-arrow-right text-xs"></i>`;
       };
+
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
 
       try {
         const res = await fetch(APPS_SCRIPT_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "login", username, password })
+          body: JSON.stringify({ action: "login", username, password }),
+          ...(controller ? { signal: controller.signal } : {})
         });
         const raw = await res.text();
         let data = {};
@@ -391,9 +412,13 @@
           resetButton();
         }
       } catch (err) {
-        errText.innerText = err.message || "Connection error. Please try again.";
+        errText.innerText = (err && err.name === "AbortError")
+          ? "Connection timed out (15s). Please tap Unlock Portal again."
+          : (err.message || "Connection error. Please try again.");
         errBox.classList.remove("hidden");
         resetButton();
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
   </script>
